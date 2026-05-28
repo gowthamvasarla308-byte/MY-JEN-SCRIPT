@@ -1,0 +1,152 @@
+enkins.sh
+============
+#STEP-1: Installing Git and Maven
+yum install git maven -y
+
+#STEP-2: Repo Information (jenkins.io --> download -- > redhat)
+sudo wget -O /etc/yum.repos.d/jenkins.repo https://pkg.jenkins.io/redhat-stable/jenkins.repo
+sudo rpm --import https://pkg.jenkins.io/redhat-stable/jenkins.io-2023.key
+
+#STEP-3: Download Java 17 and Jenkins
+sudo yum install java-17-amazon-corretto -y
+yum install jenkins -y
+
+#STEP-4: Start and check the JENKINS Status
+systemctl start jenkins.service
+systemctl status jenkins.service
+
+#STEP-5: Auto-Start Jenkins
+chkconfig jenkins on
+
+===========================================
+sonar.sh
+======================================
+#! /bin/bash
+cd /opt/
+wget https://binaries.sonarsource.com/Distribution/sonarqube/sonarqube-10.4.0.87286.zip
+unzip sonarqube-10.4.0.87286.zip
+sudo yum install java-21-amazon-corretto -y
+useradd sonar
+chown sonar:sonar sonarqube-10.4.0.87286 -R
+chmod 777 sonarqube-10.4.0.87286 -R
+su - sonar
+# use the below command manually after installation
+#sh /opt/sonarqube-10.4.0.87286/bin/linux-x86-64/sonar.sh start
+#echo "user=admin & password=admin"
+
+
+
+--------------------------------------------------------------------
+nexus.sh
+------------------------------------------------------------
+
+## update the system packages
+sudo apt-get update
+
+## #1: Install OpenJDK 17 on Ubuntu 24.04 LTS
+apt install openjdk-17-jdk openjdk-17-jre -y
+
+sudo apt install openjdk-17-jdk 
+
+##Download the SonaType Nexus on Ubuntu using wget
+cd /opt 
+sudo wget https://download.sonatype.com/nexus/3/latest-unix.tar.gz   
+
+
+##Extract the Nexus repository setup in /opt directory
+tar -zxvf latest-unix.tar.gz     
+
+##Rename the extracted Nexus setup folder to nexus
+sudo mv /opt/nexus-3.77.0-08/ /opt/nexus
+
+##As security practice, not to run nexus service using root user, so lets create new user named nexus to run nexus service
+sudo adduser nexus   --> give password
+
+
+##To set no password for nexus user open the visudo file in ubuntu
+sudo visudo
+
+##Add below line into it , save and exit
+nexus ALL=(ALL) NOPASSWD: ALL
+
+##Give permission to nexus files and nexus directory to nexus user
+sudo chown -R nexus:nexus /opt/nexus
+sudo chown -R nexus:nexus /opt/sonatype-work        
+
+##To run nexus as service at boot time, open /opt/nexus/bin/nexus.rc file, uncomment it and add nexus user as shown below
+sudo nano /opt/nexus/bin/nexus.rc
+run_as_user="nexus"   
+
+
+##To Increase the nexus JVM heap size, you can modify the size as shown below
+
+vi /opt/nexus/bin/nexus.vmoptions
+
+-Xms1024m
+-Xmx1024m
+-XX:MaxDirectMemorySize=1024m
+
+-XX:LogFile=./sonatype-work/nexus3/log/jvm.log
+-XX:-OmitStackTraceInFastThrow
+-Djava.net.preferIPv4Stack=true
+-Dkaraf.home=.
+-Dkaraf.base=.
+-Dkaraf.etc=etc/karaf
+-Djava.util.logging.config.file=/etc/karaf/java.util.logging.properties
+-Dkaraf.data=./sonatype-work/nexus3
+-Dkaraf.log=./sonatype-work/nexus3/log
+-Djava.io.tmpdir=./sonatype-work/nexus3/tmp 
+
+##To run nexus as service using Systemd
+sudo vi /etc/systemd/system/nexus.service
+
+
+[Unit]
+Description=nexus service
+After=network.target
+
+[Service]
+Type=forking
+LimitNOFILE=65536
+ExecStart=/opt/nexus/bin/nexus start
+ExecStop=/opt/nexus/bin/nexus stop
+User=nexus
+Restart=on-abort
+
+[Install]
+WantedBy=multi-user.target 
+----------------------------------------------
+TO start the nexus Service
+
+sudo systemctl start nexus 
+
+sudo systemctl enable nexus 
+
+sudo systemctl status nexus  
+
+tail -f /opt/sonatype-work/nexus3/log/nexus.log 
+
+ufw allow 8081/tcp   --> if required
+
+http://server_IP:8081  
+
+================================================================
+tomcat.sh
+-------------
+amazon-linux-extras install java-openjdk11 -y
+wget https://dlcdn.apache.org/tomcat/tomcat-10/v10.1.34/bin/apache-tomcat-10.1.34.tar.gz
+tar -zxvf apache-tomcat-10.1.34.tar.gz
+sed -i '56  a\<role rolename="manager-gui"/>' apache-tomcat-10.1.34/conf/tomcat-users.xml
+sed -i '57  a\<role rolename="manager-script"/>' apache-tomcat-10.1.34/conf/tomcat-users.xml
+sed -i '58  a\<user username="tomcat" password="root123456" roles="manager-gui, manager-script"/>' apache-tomcat-10.1.34/conf/tomcat-users.xml
+sed -i '59  a\</tomcat-users>' apache-tomcat-10.1.34/conf/tomcat-users.xml
+sed -i '56d' apache-tomcat-10.1.34/conf/tomcat-users.xml
+sed -i '21d' apache-tomcat-10.1.34/webapps/manager/META-INF/context.xml
+sed -i '22d' apache-tomcat-10.1.34/webapps/manager/META-INF/context.xml
+sh apache-tomcat-10.1.34/bin/startup.sh
+
+======================================================================
+
+
+
+
